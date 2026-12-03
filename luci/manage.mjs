@@ -17,6 +17,11 @@ try{
   const old=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{user:'root',auth:false};
   old.port??=3443;
   const action=process.argv[2];
+  if(action==='certificate'){
+    const cert=new crypto.X509Certificate(fs.readFileSync(dir+'server.crt'));
+    console.log(JSON.stringify({der:cert.raw.toString('base64'),fingerprint:cert.fingerprint256}));
+    process.exit(0);
+  }
   const enabled=check('enabled');
   const running=check('running');
   if(action==='status'){
