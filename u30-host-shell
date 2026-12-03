@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/sbin/chroot /proc/1/root /bin/sh "$@"

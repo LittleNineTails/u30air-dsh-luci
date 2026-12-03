@@ -1,0 +1,9 @@
+*.key
+*.crt
+*.cer
+*.pem
+auth.json
+.credentials*
+node_modules/
+*.log
+*.img

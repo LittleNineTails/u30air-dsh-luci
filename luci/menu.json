@@ -1,0 +1,15 @@
+{
+  "admin/services/u30dsh": {
+    "title": "DeepSeek Harness",
+    "order": 56,
+    "action": {
+      "type": "view",
+      "path": "u30dsh/settings"
+    },
+    "depends": {
+      "acl": [
+        "luci-app-u30dsh"
+      ]
+    }
+  }
+}

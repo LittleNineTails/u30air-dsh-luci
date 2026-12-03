@@ -1,0 +1,20 @@
+{
+  "luci-app-u30dsh": {
+    "description": "Manage DeepSeek Harness",
+    "read": {
+      "ubus": {
+        "u30dsh": [
+          "status"
+        ]
+      }
+    },
+    "write": {
+      "ubus": {
+        "u30dsh": [
+          "save",
+          "toggle"
+        ]
+      }
+    }
+  }
+}
