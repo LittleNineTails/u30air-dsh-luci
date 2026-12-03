@@ -1,12 +1,13 @@
 # U30 Air DeepSeek Harness for MU300 LuCI
 
-在中兴 U30 Air 的 MU300 OpenWrt 上运行 DeepSeek Harness（DSH），通过 HTTPS 反向代理提供浏览器原生账号密码弹窗，在 LuCI 的「服务 → DeepSeek Harness」管理启停、HTTPS 端口及独立反代凭据。
+在中兴 U30 Air 的 MU300 OpenWrt 上运行 DeepSeek Harness（DSH）。在 LuCI 的「服务 → DeepSeek Harness」管理服务、端口、HTTP 兼容模式、密码和受信任的浏览器。HTTP 兼容模式已在 iOS Safari 上实测可用。
 
 ## 登录方式
 
-- 新安装默认账号为 `root`，**密码由设备现有的 MU300 管理员密码验证**。代理仅通过本机 uhttpd 的 `/ubus` 调用 LuCI 的认证后端，不保存这条密码，也没有出厂通用密码。请先给 MU300 管理员设置非空密码。
-- 在 DSH 管理页设置独立密码后，反代只接受 DSH 凭据；账号也可独立设置。之后留空密码框会保留当前密码。已有部署的独立凭据不会被安装脚本覆盖。
-- 反代通过 DSH 自带的令牌兑换建立会话，启动令牌不发给浏览器。DSH 后端仅监听 `127.0.0.1:3080`。
+- 新安装没有默认密码。打开 DSH 会看到前往 MU300 管理面板设置密码的提示，设置前不能访问 DSH。
+- 在「服务 → DeepSeek Harness」设置独立密码。登录只需密码，可选择记住此浏览器 30 天；可在管理页单独移除浏览器，修改密码会撤销所有信任记录。留空保留已有密码。
+- 登录页支持跟随系统、浅色和深色外观，并读取 MU300 的语言设置。
+- 代理验证浏览器会话后，为 API 和 WebSocket 请求建立或刷新 DSH 原生会话，启动令牌不发给浏览器。DSH 后端仅监听 `127.0.0.1:3080`。
 
 ## 安装
 
@@ -14,10 +15,10 @@
 
 - chroot 路径：`/mnt/mu300-disk/extra/dsh-test/root`
 - 在 chroot 内安装 Node.js、npm 和 DSH：`npm install --prefix /opt/dsh @deepseek-ai/dsh@0.2.2-rc.5`
-- MU300 LAN 地址：`192.168.78.1`；LuCI 的 `/ubus` 已启用且在本机 HTTP 可访问。
+- MU300 LAN 地址：`192.168.78.1`。
 - 停止已有的手动 DSH 进程后，以 root 在本仓库目录运行 `sh install.sh`。这会安装 LuCI RPC 和服务，启用开机启动；如已有同名服务则更新。修改期间 DSH 会重启，LuCI 可能要求重新登录。
 
-默认入口：[DSH HTTPS](https://192.168.78.1:3443/)；输入 HTTP 地址会跳转至 HTTPS。默认生成自签证书，iOS Safari 的 WebSocket 仍可能因不信任证书而失败。可在设备上的代理配置目录换入可信的证书和私钥；当前代码固定使用上述 IP，若改为域名，需同步修改反代的 Host、DSH 的 trusted host、面板入口与 DNS。不要将这个入口转发至公网。
+默认入口：[DSH HTTPS](https://192.168.78.1:3443/)。如果 Safari 无法信任设备自签证书，可在管理页启用「HTTP 兼容模式」，然后直接打开 [DSH HTTP](http://192.168.78.1:3443/)，不需要在手机上安装证书。代理会把错误的访问协议跳转到当前模式；从 HTTPS 跳转到 HTTP 前仍须先通过 TLS 握手。HTTP 不加密密码、会话或对话内容，只在可信热点上使用。不要将这个入口转发至公网。
 
 此部署以 root 启动 DSH，`u30-host-shell` 可从 chroot 执行宿主 OpenWrt 命令。请仅在自己的可信局域网使用。仓库不包含设备凭据、API Key、会话、证书私钥或设备备份。
 

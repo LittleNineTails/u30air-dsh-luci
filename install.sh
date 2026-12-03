@@ -8,7 +8,7 @@ test "$(id -u)" = 0
 test -x "$root/usr/bin/node"
 test -x "$root/usr/sbin/chroot"
 test -f "$root/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
-test "$(uci -q get uhttpd.main.ubus_prefix)" = /ubus
+test -x /usr/bin/ucode
 command -v openssl >/dev/null
 ip -4 addr show br-lan | grep -q 'inet 192.168.78.1/'
 umask 077
@@ -20,6 +20,8 @@ if [ ! -e "$dir/server.key" ] && [ ! -e "$dir/server.crt" ]; then
 fi
 test -s "$dir/server.key" && test -s "$dir/server.crt"
 cp proxy.mjs "$dir/proxy.mjs"
+cp login.uc /usr/libexec/u30-dsh-login.uc
+cp luci/manage.mjs "$dir/manage.mjs"
 cp u30-host-shell "$root/usr/local/bin/u30-host-shell"
 cp u30-dsh-https "$svc"
 cp luci/rpc.sh /usr/libexec/rpcd/u30dsh

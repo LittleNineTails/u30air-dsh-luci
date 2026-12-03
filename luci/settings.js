@@ -4,44 +4,72 @@
 'require ui';
 const status = rpc.declare({object:'u30dsh', method:'status'});
 const toggle = rpc.declare({object:'u30dsh', method:'toggle', params:['enabled']});
-const save = rpc.declare({object:'u30dsh', method:'save', params:['port','user','password']});
+const save = rpc.declare({object:'u30dsh', method:'save', params:['port','password','http']});
+const revoke = rpc.declare({object:'u30dsh', method:'revoke', params:['id']});
 return view.extend({
   load: status,
   handleSaveApply: null,
   handleSave: null,
   handleReset: null,
   render: function(s) {
-    if(!s || s.error || !s.port) return E('p',{}, _('Unable to load service settings.'));
+    if(!s || s.error || !s.port) return E('p',{}, "无法读取服务设置。");
     const enabled=E('input',{type:'checkbox',id:'dsh-enable',checked:s.enabled?'checked':null});
     if(!s.enabled) enabled.removeAttribute('checked');
     const port=E('input',{id:'dsh-port',class:'cbi-input-text',type:'number',min:1024,max:65535,value:s.port,required:''});
-    const user=E('input',{id:'dsh-user',class:'cbi-input-text',value:s.user,required:'',autocomplete:'username'});
-    const pass=E('input',{id:'dsh-pass',class:'cbi-input-password',type:'password',placeholder:_('Leave blank to keep current password'),autocomplete:'new-password',minlength:8,maxlength:128});
-    const serviceState=E('span',{},s.running ? _('Running') : _('Stopped'));
-    const link=E('a',{target:'_blank',rel:'noopener noreferrer',href:'https://192.168.78.1:'+s.port+'/'},'HTTPS');
+
+    const pass=E('input',{id:'dsh-pass',class:'cbi-input-password',type:'password',placeholder:"留空保留当前密码",autocomplete:'new-password',minlength:8,maxlength:128});
+    const serviceState=E('span',{},s.running ? "运行中" : "已停止");
+    const http=E('input',{id:'dsh-http',type:'checkbox'});
+    http.checked=!!s.http;
+
+
+
+
+
+
+    const link=E('a',{target:'_blank',rel:'noopener noreferrer'});
+    const updateLink=(plain,p)=>{link.textContent=plain?'HTTP':'HTTPS';link.href=(plain?'http':'https')+'://192.168.78.1:'+p+'/';};
+    updateLink(s.http,s.port);
     const notify=(msg)=>ui.addNotification(null,E('p',{},msg));
-    const result=async p=>{ const r=await p; if(!r || !r.ok) throw new Error(r?.error||_('Operation failed.')); };
+    const result=async p=>{ const r=await p; if(!r || !r.ok) throw new Error(r?.error||"操作失败。"); };
+    const browsers=E('ul');
+    function draw(records){
+      browsers.replaceChildren();
+      if(!records?.length) browsers.appendChild(E('li',{},'暂无受信任的浏览器'));
+      for(const entry of records||[]){
+        const remove=E('button',{type:'button',class:'cbi-button cbi-button-remove'},'移除');
+        remove.addEventListener('click',async()=>{
+          remove.disabled=true;
+          try{await result(revoke(entry.id));draw((await status()).browsers);}
+          catch(e){notify(e.message);remove.disabled=false;}
+        });
+        browsers.appendChild(E('li',{},[E('span',{},entry.agent+' · 到期：'+new Date(entry.expires).toLocaleString()),' ',remove]));
+      }
+    }
+    draw(s.browsers);
     enabled.addEventListener('change',async ()=>{
       enabled.disabled=true;
-      try{await result(toggle(enabled.checked)); serviceState.textContent=enabled.checked?_('Starting…'):_('Stopped'); setTimeout(async()=>{try{const x=await status();serviceState.textContent=x.running?_('Running'):_('Stopped');}catch(e){notify(e.message);}},3000);}
+      try{await result(toggle(enabled.checked)); serviceState.textContent=enabled.checked?"正在启动…":"已停止"; setTimeout(async()=>{try{const x=await status();serviceState.textContent=x.running?"运行中":"已停止";}catch(e){notify(e.message);}},3000);}
       catch(e){enabled.checked=!enabled.checked;notify(e.message);}
       finally{enabled.disabled=false;}
     });
     const row=(id,title,input)=>E('div',{class:'cbi-value'},[E('label',{class:'cbi-value-title',for:id},title),E('div',{class:'cbi-value-field'},input)]);
-    const button=E('button',{type:'submit',class:'cbi-button cbi-button-apply'},_('Save & Apply'));
+    const button=E('button',{type:'submit',class:'cbi-button cbi-button-apply'},"保存并应用");
     const form=E('form',{},[
-      row('dsh-port',_('HTTPS port'),port),
-      row('dsh-user',_('Username'),user),
-      row('dsh-pass',_('New password'),pass),
+      row('dsh-port',"访问端口",port),
+      row('dsh-http',"HTTP 兼容模式",http),
+
+
+      row('dsh-pass',"新密码",pass),
       E('div',{class:'cbi-page-actions'},button)
     ]);
     form.addEventListener('submit',async ev=>{
       ev.preventDefault(); button.disabled=true;
-      try{await result(save(Number(port.value),user.value,pass.value));pass.value='';link.href='https://192.168.78.1:'+port.value+'/';notify(_('Settings applied.'));}
+      try{await result(save(Number(port.value),pass.value,http.checked));pass.value='';updateLink(http.checked,port.value);draw((await status()).browsers);notify("设置已应用。");}
       catch(e){notify(e.message);}finally{button.disabled=false;}
     });
     return E('div',{class:'cbi-map'},[E('h2',{},'DeepSeek Harness'),E('div',{class:'cbi-section'},[
-      row('dsh-enable',_('Enable service'),[enabled,' ',serviceState,' · ',link]),form
+      row('dsh-enable',"启用服务",[enabled,' ',serviceState,' · ',link]),form,E('h3',{},'受信任的浏览器'),browsers
     ])]);
   }
 });

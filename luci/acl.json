@@ -12,7 +12,8 @@
       "ubus": {
         "u30dsh": [
           "save",
-          "toggle"
+          "toggle",
+          "revoke"
         ]
       }
     }
