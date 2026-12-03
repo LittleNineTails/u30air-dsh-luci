@@ -8,10 +8,22 @@ test "$(id -u)" = 0
 test -x "$root/usr/bin/node"
 test -x "$root/usr/sbin/chroot"
 test -f "$root/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"
+test -x "$root/bin/bash" || { echo 'Install Bash inside the Alpine chroot first.' >&2; exit 1; }
+test -f "$root/lib/ld-musl-aarch64.so.1"
 test -x /usr/bin/ucode
 command -v openssl >/dev/null
 ip -4 addr show br-lan | grep -q 'inet 192.168.78.1/'
 umask 077
+koffi="$root/opt/dsh/node_modules/@koromix/koffi-linux-arm64"
+test -s "$koffi/musl_arm64/koffi.node"
+test -f "$koffi/index.js"
+[ -e "$koffi/index.js.pre-musl" ] || cp -p "$koffi/index.js" "$koffi/index.js.pre-musl"
+cp koffi-musl-index.js "$koffi/index.js.next"
+mv "$koffi/index.js.next" "$koffi/index.js"
+if ! chroot "$root" /usr/bin/node -e 'const k=require("/opt/dsh/node_modules/koffi"); if(k.load(null).func("int getpid()")()!==process.pid) process.exit(1)'; then
+  cp -p "$koffi/index.js.pre-musl" "$koffi/index.js"
+  exit 1
+fi
 mkdir -p "$dir" "$root/usr/local/bin" "$root/proc"
 if [ ! -e "$dir/server.key" ] && [ ! -e "$dir/server.crt" ]; then
   openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -noenc -days 365 \

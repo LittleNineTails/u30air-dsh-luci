@@ -15,7 +15,7 @@
 先准备一套已能运行 DSH 的 Alpine ARM64 chroot。参考环境为 MU300 OpenWrt LuCI、Alpine 3.24、Node.js 24 和 `@deepseek-ai/dsh@0.2.2-rc.5`。脚本不下载运行环境，也不改内核：
 
 - chroot 路径：`/mnt/mu300-disk/extra/dsh-test/root`
-- 在 chroot 内安装 Node.js、npm 和 DSH：`npm install --prefix /opt/dsh @deepseek-ai/dsh@0.2.2-rc.5`
+- 在 chroot 内安装 Node.js、npm、Bash 和 DSH：`npm install --prefix /opt/dsh @deepseek-ai/dsh@0.2.2-rc.5`
 - MU300 LAN 地址：`192.168.78.1`。
 - 停止已有的手动 DSH 进程后，以 root 在本仓库目录运行 `sh install.sh`。这会安装 LuCI RPC 和服务，启用开机启动；如已有同名服务则更新。修改期间 DSH 会重启，LuCI 可能要求重新登录。
 
@@ -24,3 +24,9 @@
 此部署以 root 启动 DSH，`u30-host-shell` 可从 chroot 执行宿主 OpenWrt 命令。请仅在自己的可信局域网使用。仓库不包含设备凭据、API Key、会话、证书私钥或设备备份。
 
 停用：`/etc/init.d/u30-dsh-https disable` 后执行 `/etc/init.d/u30-dsh-https stop`。DSH 运行数据不受影响。
+
+## Alpine 命令工具兼容性
+
+从 v0.2.2 起，安装脚本在 ARM64 Alpine 上强制选用 musl 版 `koffi`，并用原生调用自检。旧加载器可能先加载 glibc 版，导致 DSH 在审批后执行命令时以 `SIGABRT` 退出。更新 npm 依赖后请重新运行安装脚本。
+
+服务启动时会准备基本设备节点和独立的 devpts。若你的 `node-pty` 仍使用 glibc 预编译版本，需要在 Alpine 内用匹配 Node.js 的 `nodejs-dev`、`g++`、`make`、`python3` 重编：进入 `/opt/dsh/node_modules/node-pty` 后运行 `node /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js rebuild --nodedir=/usr -j2`。集成安装脚本不安装编译工具或替你重编。
