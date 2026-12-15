@@ -255,7 +255,7 @@ tlsServer.on('tlsClientError', (error, socket) => {
   tlsLogAt=Date.now()+3000;
   console.warn('DSH HTTPS handshake:',socket.remoteAddress||'unknown',error.code||'unknown');
 });
-const entry=net.createServer(socket=>{
+const entryHandler=socket=>{
   socket.on('error',()=>socket.destroy());
   socket.setTimeout(5000,()=>socket.destroy());
   socket.once('data',chunk=>{
@@ -274,9 +274,11 @@ const entry=net.createServer(socket=>{
       socket.destroy();
     }
   });
-});
+};
+const entry=net.createServer(entryHandler);
+const entryTunnel=net.createServer(entryHandler);
 const listenEntry=()=>{
   entry.listen(port,host,()=>console.log('DSH ready on '+origin));
-  if(tunnelOn) entry.listen(tunnelPort,tunnelHost,()=>console.log('DSH tunnel on '+tunnelOrigin));
+  if(tunnelOn) entryTunnel.listen(tunnelPort,tunnelHost,()=>console.log('DSH tunnel on '+tunnelOrigin));
 };
 server.listen(0,'127.0.0.1',()=>useHttp?tlsServer.listen(0,'127.0.0.1',listenEntry):listenEntry());
