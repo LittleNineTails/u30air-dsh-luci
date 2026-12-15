@@ -76,6 +76,7 @@ return view.extend({
     const form=E('form',{id:'dsh-settings-form'},[
       row('dsh-port',"访问端口",port),
       row('dsh-http',"HTTP 兼容模式",http),
+      row(null,"门户直连",E('span',{},(s.tunnel===false?'已关闭':'已开启')+' · 127.0.0.1:'+(s.tunnelPort??3443)+'（只允许本机反向隧道使用，改“访问端口”不影响它）')),
 
 
       row('dsh-pass',"新密码",pass),

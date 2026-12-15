@@ -11,6 +11,7 @@ const port=cfg.port??3443, authority=host+':'+port;
 // tunnel-only listener on loopback: the reverse tunnel always connects here, whatever public port is set
 const tunnelHost='127.0.0.1';
 const tunnelPort=cfg.tunnelPort??3443;
+const tunnelOn=cfg.tunnel!==false;
 const tunnelAuthority=tunnelHost+':'+tunnelPort;
 const tunnelOrigin='http://'+tunnelAuthority;
 const useHttp=cfg.http===true;
@@ -276,6 +277,6 @@ const entry=net.createServer(socket=>{
 });
 const listenEntry=()=>{
   entry.listen(port,host,()=>console.log('DSH ready on '+origin));
-  entry.listen(tunnelPort,tunnelHost,()=>console.log('DSH tunnel on '+tunnelOrigin));
+  if(tunnelOn) entry.listen(tunnelPort,tunnelHost,()=>console.log('DSH tunnel on '+tunnelOrigin));
 };
 server.listen(0,'127.0.0.1',()=>useHttp?tlsServer.listen(0,'127.0.0.1',listenEntry):listenEntry());

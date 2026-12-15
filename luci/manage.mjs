@@ -35,7 +35,7 @@ try{
       }catch{}
     }
     browsers.sort((a,b)=>b.created-a.created);
-    console.log(JSON.stringify({enabled,running,port:old.port,http:old.http===true,custom:!!old.hash,browsers}));
+    console.log(JSON.stringify({enabled,running,port:old.port,http:old.http===true,custom:!!old.hash,browsers,tunnel:old.tunnel!==false,tunnelPort:old.tunnelPort??3443}));
   }else{
     const req=JSON.parse(fs.readFileSync(0,'utf8'));
     if(action==='revoke'){
