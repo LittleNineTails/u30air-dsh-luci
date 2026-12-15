@@ -5,7 +5,7 @@
 const status = rpc.declare({object:'u30dsh', method:'status'});
 const certificate = rpc.declare({object:'u30dsh', method:'certificate'});
 const toggle = rpc.declare({object:'u30dsh', method:'toggle', params:['enabled']});
-const save = rpc.declare({object:'u30dsh', method:'save', params:['port','password','http']});
+const save = rpc.declare({object:'u30dsh', method:'save', params:['port','password','http','tunnel','tunnelPort']});
 const revoke = rpc.declare({object:'u30dsh', method:'revoke', params:['id']});
 return view.extend({
   load: status,
@@ -22,6 +22,9 @@ return view.extend({
     const serviceState=E('span',{},s.running ? "运行中" : "已停止");
     const http=E('input',{type:'checkbox',id:'dsh-http'});
     http.checked=!!s.http;
+    const tunnelOn=E('input',{type:'checkbox',id:'dsh-tunnel'});
+    tunnelOn.checked=s.tunnel!==false;
+    const tunnelPort=E('input',{id:'dsh-tunnel-port',class:'cbi-input-text',type:'number',min:1024,max:65535,value:s.tunnelPort??3443,required:''});
 
 
 
@@ -76,14 +79,14 @@ return view.extend({
     const form=E('form',{id:'dsh-settings-form'},[
       row('dsh-port',"访问端口",port),
       row('dsh-http',"HTTP 兼容模式",http),
-      row(null,"门户直连",E('span',{},(s.tunnel===false?'已关闭':'已开启')+' · 127.0.0.1:'+(s.tunnelPort??3443)+'（只允许本机反向隧道使用，改“访问端口”不影响它）')),
+      row('dsh-tunnel',"门户直连",[tunnelOn,' 127.0.0.1:',tunnelPort,E('span',{style:'margin-left:8px;opacity:.7;font-size:12px'},'只允许本机反向隧道使用，独立于“访问端口”')]),
 
 
       row('dsh-pass',"新密码",pass),
     ]);
     form.addEventListener('submit',async ev=>{
       ev.preventDefault(); button.disabled=true;
-      try{await result(save(Number(port.value),pass.value,http.checked));pass.value='';updateLink(http.checked,port.value);draw((await status()).browsers);notify("设置已应用。");}
+      try{await result(save(Number(port.value),pass.value,http.checked,tunnelOn.checked,Number(tunnelPort.value)));pass.value='';updateLink(http.checked,port.value);draw((await status()).browsers);notify("设置已应用。");}
       catch(e){notify(e.message);}finally{button.disabled=false;}
     });
     return E('div',{class:'cbi-map'},[E('h2',{},'DeepSeek Harness'),E('div',{class:'cbi-section'},[

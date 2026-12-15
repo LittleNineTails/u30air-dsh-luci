@@ -58,7 +58,16 @@ try{
       });
 
       if(typeof req.http!=='boolean') throw Error('Invalid HTTP mode');
-      const next={...old,port:req.port,http:req.http};
+      if(typeof req.tunnel!=='boolean') throw Error('Invalid tunnel switch');
+      const tunnelPort=req.tunnelPort??old.tunnelPort??3443;
+      if(!Number.isInteger(tunnelPort)||tunnelPort<1024||tunnelPort>65535||tunnelPort===3080) throw Error('Invalid tunnel port (1024-65535, excluding 3080)');
+      const oldOn=old.tunnel!==false, oldPort=old.tunnelPort??3443;
+      if(req.tunnel && (!oldOn || tunnelPort!==oldPort)) await new Promise((resolve,reject)=>{
+        const s=net.createServer();
+        s.once('error',()=>reject(Error('Tunnel port is not available')));
+        s.listen(tunnelPort,'127.0.0.1',()=>s.close(resolve));
+      });
+      const next={...old,port:req.port,http:req.http,tunnel:req.tunnel,tunnelPort};
       delete next.user;
       delete next.auth;
       if(req.password){
