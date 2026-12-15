@@ -14,7 +14,7 @@ const origin=scheme+'://'+authority;
 // optional mount path: set "basePath": "/3443/" in auth.json when the app is published under a sub-path
 const basePath=(()=>{let b=String(cfg.basePath||'/');if(!b.startsWith('/'))b='/'+b;if(!b.endsWith('/'))b+='/';return b;})();
 const publicUrl=cfg.publicUrl||origin+basePath;
-const trustedHosts=[authority].concat(cfg.trustedHost?[cfg.trustedHost]:[]);
+
 const cookieName=useHttp?'u30session':'__Host-u30session';
 const configured=/^[a-f0-9]{64}$/.test(cfg.hash) && /^[a-f0-9]{48}$/.test(cfg.salt);
 let token, retryAt=0;
@@ -64,7 +64,7 @@ a{color:var(--accent)}.remember{display:flex;align-items:center;gap:8px;margin-t
   '<p>'+t('尚未设置 DSH 密码。','No DSH password has been set.')+'</p><a href="https://192.168.78.1/cgi-bin/luci/admin/services/u30dsh">'+t('前往 MU300 设置密码','Set password in MU300')+'</a>'}
 </main><script nonce="${nonce}">const mode=document.getElementById('mode'),key='u30-dsh-appearance';function apply(value){if(value==='light'||value==='dark')document.documentElement.dataset.mode=value;else delete document.documentElement.dataset.mode}try{const stored=localStorage.getItem(key);if(['auto','light','dark'].includes(stored))mode.value=stored}catch{}apply(mode.value);mode.addEventListener('change',()=>{apply(mode.value);try{localStorage.setItem(key,mode.value)}catch{}})</script></body></html>`);
 }
-const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',publicUrl,'--trusted-host',trustedHosts.join(','),'--no-open'],{stdio:['ignore','pipe','pipe']});
+const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',publicUrl,'--trusted-host',authority].concat(cfg.trustedHost?['--trusted-host',cfg.trustedHost]:[]).concat(['--no-open']),{stdio:['ignore','pipe','pipe']});
 let boot='';
 child.stdout.on('data',b=>{
   if(token) return;
