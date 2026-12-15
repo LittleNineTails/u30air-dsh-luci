@@ -30,3 +30,22 @@
 从 v0.2.2 起，安装脚本在 ARM64 Alpine 上强制选用 musl 版 `koffi`，并用原生调用自检。旧加载器可能先加载 glibc 版，导致 DSH 在审批后执行命令时以 `SIGABRT` 退出。更新 npm 依赖后请重新运行安装脚本。
 
 服务启动时会准备基本设备节点和独立的 devpts。若你的 `node-pty` 仍使用 glibc 预编译版本，需要在 Alpine 内用匹配 Node.js 的 `nodejs-dev`、`g++`、`make`、`python3` 重编：进入 `/opt/dsh/node_modules/node-pty` 后运行 `node /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js rebuild --nodedir=/usr -j2`。集成安装脚本不安装编译工具或替你重编。
+
+## Sub-path (reverse proxy prefix)
+
+By default everything is served at `/`. To publish the app under a path prefix (for example behind one port with
+other services), add to `/opt/u30-dsh-https/auth.json`:
+
+```json
+{
+  "basePath": "/3443/",
+  "publicUrl": "https://your-server:9443/3443/",
+  "trustedHost": "your-server:9443"
+}
+```
+
+- `basePath` — where the app is mounted; the login form, redirects and the session cookie use it. Default `/`.
+- `publicUrl` — the URL DSH advertises (passed as `--public-url`). Defaults to the internal origin + basePath.
+- `trustedHost` — an extra authority DSH should accept (`--trusted-host`), e.g. the reverse proxy's host:port.
+
+Existing installations are unaffected when these keys are absent.

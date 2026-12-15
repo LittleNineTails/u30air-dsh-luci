@@ -11,6 +11,10 @@ const port=cfg.port??3443, authority=host+':'+port;
 const useHttp=cfg.http===true;
 const scheme=useHttp?'http':'https';
 const origin=scheme+'://'+authority;
+// optional mount path: set "basePath": "/3443/" in auth.json when the app is published under a sub-path
+const basePath=(()=>{let b=String(cfg.basePath||'/');if(!b.startsWith('/'))b='/'+b;if(!b.endsWith('/'))b+='/';return b;})();
+const publicUrl=cfg.publicUrl||origin+basePath;
+const trustedHosts=[authority].concat(cfg.trustedHost?[cfg.trustedHost]:[]);
 const cookieName=useHttp?'u30session':'__Host-u30session';
 const configured=/^[a-f0-9]{64}$/.test(cfg.hash) && /^[a-f0-9]{48}$/.test(cfg.salt);
 let token, retryAt=0;
@@ -56,11 +60,11 @@ a{color:var(--accent)}.remember{display:flex;align-items:center;gap:8px;margin-t
 </style></head><body><main><header><span>MU300</span><select id="mode" aria-label="${t('外观','Appearance')}"><option value="auto">${t('跟随系统','System')}</option><option value="light">${t('浅色','Light')}</option><option value="dark">${t('深色','Dark')}</option></select></header>
 <h1>DeepSeek Harness</h1>${configured?
   (error?'<p role="alert">'+t('密码不正确或登录已过期，请重试。','Incorrect password or expired login. Please try again.')+'</p>':'')+
-  '<form method="post" action="/__u30_login"><input type="hidden" name="csrf" value="'+challenge+'"><label for="password">'+t('密码','Password')+'</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required><label class="remember"><input type="checkbox" name="remember" value="1">'+t('记住此浏览器 30 天','Remember this browser for 30 days')+'</label><button>'+t('登录','Sign in')+'</button></form>':
+  '<form method="post" action="'+basePath+'__u30_login"><input type="hidden" name="csrf" value="'+challenge+'"><label for="password">'+t('密码','Password')+'</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required><label class="remember"><input type="checkbox" name="remember" value="1">'+t('记住此浏览器 30 天','Remember this browser for 30 days')+'</label><button>'+t('登录','Sign in')+'</button></form>':
   '<p>'+t('尚未设置 DSH 密码。','No DSH password has been set.')+'</p><a href="https://192.168.78.1/cgi-bin/luci/admin/services/u30dsh">'+t('前往 MU300 设置密码','Set password in MU300')+'</a>'}
 </main><script nonce="${nonce}">const mode=document.getElementById('mode'),key='u30-dsh-appearance';function apply(value){if(value==='light'||value==='dark')document.documentElement.dataset.mode=value;else delete document.documentElement.dataset.mode}try{const stored=localStorage.getItem(key);if(['auto','light','dark'].includes(stored))mode.value=stored}catch{}apply(mode.value);mode.addEventListener('change',()=>{apply(mode.value);try{localStorage.setItem(key,mode.value)}catch{}})</script></body></html>`);
 }
-const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',origin+'/','--trusted-host',authority,'--no-open'],{stdio:['ignore','pipe','pipe']});
+const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',publicUrl,'--trusted-host',trustedHosts.join(','),'--no-open'],{stdio:['ignore','pipe','pipe']});
 let boot='';
 child.stdout.on('data',b=>{
   if(token) return;
@@ -144,7 +148,7 @@ server.on('request',async(req,res)=>{
         catch{return fail(res,503);}
       }
       const value=expires+'.'+id;
-      return fail(res,303,{'location':'/','set-cookie':cookieName+'='+value+'.'+sign(value)+'; Path=/; HttpOnly; SameSite=Lax'+(id!=='-'?'; Max-Age='+age:'')+(useHttp?'':'; Secure')});
+      return fail(res,303,{'location':basePath,'set-cookie':cookieName+'='+value+'.'+sign(value)+'; Path='+basePath+'; HttpOnly; SameSite=Lax'+(id!=='-'?'; Max-Age='+age:'')+(useHttp?'':'; Secure')});
     });
     return;
   }
@@ -180,7 +184,9 @@ server.on('request',async(req,res)=>{
       });
       return exchange.end();
     }
-    res.writeHead(r.statusCode,clean(r.headers));r.pipe(res);
+    const h=clean(r.headers);
+    if(basePath!=='/' && typeof h.location==='string' && h.location.startsWith('/') && !h.location.startsWith(basePath) && !h.location.startsWith('//')) h.location=basePath.replace(/\/$/,'')+h.location;
+    res.writeHead(r.statusCode,h);r.pipe(res);
   });
   res.on('close',()=>out.destroy());
   req.pipe(out);
