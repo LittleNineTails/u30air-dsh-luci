@@ -8,6 +8,11 @@ const dir='/opt/u30-dsh-https/';
 const cfg=fs.existsSync(dir+'auth.json')?JSON.parse(fs.readFileSync(dir+'auth.json','utf8')):{auth:false};
 const host='192.168.78.1';
 const port=cfg.port??3443, authority=host+':'+port;
+// tunnel-only listener on loopback: the reverse tunnel always connects here, whatever public port is set
+const tunnelHost='127.0.0.1';
+const tunnelPort=cfg.tunnelPort??3443;
+const tunnelAuthority=tunnelHost+':'+tunnelPort;
+const tunnelOrigin='http://'+tunnelAuthority;
 const useHttp=cfg.http===true;
 const scheme=useHttp?'http':'https';
 const origin=scheme+'://'+authority;
@@ -28,8 +33,10 @@ function sessionValid(req) {
     && (s[2]==='-' || fs.existsSync(trustDir+'/'+s[2]));
 }
 function trusted(req, navigation=false) {
-  return req.headers.host===authority
-    && (!req.headers.origin || req.headers.origin===origin)
+  const okHost=req.headers.host===authority || req.headers.host===tunnelAuthority;
+  const okOrigin=!req.headers.origin || req.headers.origin===origin || req.headers.origin===tunnelOrigin;
+  return okHost
+    && okOrigin
     && (req.headers['sec-fetch-site']!=='cross-site' || navigation);
 }
 function authorized(req) { return configured && sessionValid(req); }
@@ -64,7 +71,7 @@ a{color:var(--accent)}.remember{display:flex;align-items:center;gap:8px;margin-t
   '<p>'+t('尚未设置 DSH 密码。','No DSH password has been set.')+'</p><a href="https://192.168.78.1/cgi-bin/luci/admin/services/u30dsh">'+t('前往 MU300 设置密码','Set password in MU300')+'</a>'}
 </main><script nonce="${nonce}">const mode=document.getElementById('mode'),key='u30-dsh-appearance';function apply(value){if(value==='light'||value==='dark')document.documentElement.dataset.mode=value;else delete document.documentElement.dataset.mode}try{const stored=localStorage.getItem(key);if(['auto','light','dark'].includes(stored))mode.value=stored}catch{}apply(mode.value);mode.addEventListener('change',()=>{apply(mode.value);try{localStorage.setItem(key,mode.value)}catch{}})</script></body></html>`);
 }
-const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',publicUrl,'--trusted-host',authority].concat(cfg.trustedHost?['--trusted-host',cfg.trustedHost]:[]).concat(['--no-open']),{stdio:['ignore','pipe','pipe']});
+const child=spawn('/usr/bin/node',['/opt/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js','web','--host','127.0.0.1','--port','3080','--public-url',publicUrl,'--trusted-host',authority,'--trusted-host',tunnelAuthority].concat(cfg.trustedHost?['--trusted-host',cfg.trustedHost]:[]).concat(['--no-open']),{stdio:['ignore','pipe','pipe']});
 let boot='';
 child.stdout.on('data',b=>{
   if(token) return;
@@ -267,5 +274,8 @@ const entry=net.createServer(socket=>{
     }
   });
 });
-const listenEntry=()=>entry.listen(port,host,()=>console.log('DSH ready on '+origin));
+const listenEntry=()=>{
+  entry.listen(port,host,()=>console.log('DSH ready on '+origin));
+  entry.listen(tunnelPort,tunnelHost,()=>console.log('DSH tunnel on '+tunnelOrigin));
+};
 server.listen(0,'127.0.0.1',()=>useHttp?tlsServer.listen(0,'127.0.0.1',listenEntry):listenEntry());
